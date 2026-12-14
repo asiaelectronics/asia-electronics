@@ -18,7 +18,11 @@ import { fetchProductForSeo, trackProductAnalyticsEvent } from "@/services/api";
 import { useCart } from "@/context/cart";
 import { useSettings } from "@/context/settings";
 import { formatLKR } from "@/lib/format";
-import { productDescription } from "@/lib/product-description";
+import {
+  productDescription,
+  productMetaDescription,
+  productTitle,
+} from "@/lib/product-description";
 import { ProductGrid, StockBadge } from "@/components/site/ProductCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -81,9 +85,11 @@ export const Route = createFileRoute("/product/$slug")({
     const imageUrl = firstImg.startsWith("http")
       ? firstImg
       : `https://www.asiaelectronics.lk${firstImg.startsWith("/") ? "" : "/"}${firstImg}`;
+    const categoryName = categories.find((c) => c.slug === p.category)?.name;
     return {
       name: p.name,
-      description: productDescription(p, categories.find((c) => c.slug === p.category)?.name),
+      description: productDescription(p, categoryName),
+      metaDescription: productMetaDescription(p, categoryName),
       image: imageUrl,
       price: (p.priceCents / 100).toFixed(2),
       brand: p.brand || "Asiaelectronics",
@@ -111,6 +117,7 @@ export const Route = createFileRoute("/product/$slug")({
     }
 
     const canonicalUrl = `https://www.asiaelectronics.lk/product/${loaderData.slug}`;
+    const title = productTitle(loaderData.name);
     const productSchema = {
       "@context": "https://schema.org/",
       "@type": "Product",
@@ -136,18 +143,18 @@ export const Route = createFileRoute("/product/$slug")({
 
     return {
       meta: [
-        { title: `${loaderData.name} — Asiaelectronics` },
-        { name: "description", content: loaderData.description },
-        { property: "og:title", content: `${loaderData.name} — Asiaelectronics` },
-        { property: "og:description", content: loaderData.description },
+        { title },
+        { name: "description", content: loaderData.metaDescription },
+        { property: "og:title", content: title },
+        { property: "og:description", content: loaderData.metaDescription },
         { property: "og:type", content: "product" },
         { property: "og:url", content: canonicalUrl },
         { property: "og:image", content: loaderData.image },
         { property: "product:price:amount", content: loaderData.price },
         { property: "product:price:currency", content: "LKR" },
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: `${loaderData.name} — Asiaelectronics` },
-        { name: "twitter:description", content: loaderData.description },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: loaderData.metaDescription },
         { name: "twitter:image", content: loaderData.image },
       ],
       links: [{ rel: "canonical", href: canonicalUrl }],
@@ -344,9 +351,7 @@ function ProductDetails() {
           </div>
 
           {showPrice && (
-            <p className="text-[11px] text-muted-foreground -mt-2">
-              Fast island-wide delivery
-            </p>
+            <p className="text-[11px] text-muted-foreground -mt-2">Fast island-wide delivery</p>
           )}
 
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
