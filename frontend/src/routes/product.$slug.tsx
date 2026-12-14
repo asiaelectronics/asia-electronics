@@ -18,6 +18,7 @@ import { fetchProductForSeo, trackProductAnalyticsEvent } from "@/services/api";
 import { useCart } from "@/context/cart";
 import { useSettings } from "@/context/settings";
 import { formatLKR } from "@/lib/format";
+import { productDescription } from "@/lib/product-description";
 import { ProductGrid, StockBadge } from "@/components/site/ProductCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -82,7 +83,7 @@ export const Route = createFileRoute("/product/$slug")({
       : `https://www.asiaelectronics.lk${firstImg.startsWith("/") ? "" : "/"}${firstImg}`;
     return {
       name: p.name,
-      description: p.description,
+      description: productDescription(p, categories.find((c) => c.slug === p.category)?.name),
       image: imageUrl,
       price: (p.priceCents / 100).toFixed(2),
       brand: p.brand || "Asiaelectronics",
@@ -349,7 +350,7 @@ function ProductDetails() {
           )}
 
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            {product.description}
+            {productDescription(product, cat?.name)}
           </p>
 
           {/* Variants */}
