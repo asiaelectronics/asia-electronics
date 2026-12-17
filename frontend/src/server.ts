@@ -2,6 +2,11 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { installInternalApiKey } from "./lib/internal-api";
+import { getApiBaseUrl } from "./services/api";
+
+// Server-rendered pages must not use up the per-visitor API rate limit.
+installInternalApiKey(getApiBaseUrl());
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;

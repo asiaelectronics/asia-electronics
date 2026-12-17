@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const PASSWORD_FIELDS = new Set(["password", "currentPassword", "newPassword", "refreshToken"]);
 const BLOCKED_KEYS = new Set(["__proto__", "prototype", "constructor"]);
@@ -54,9 +56,25 @@ export function requireTrustedOrigin(allowedOrigins) {
     return res.status(403).json({ success: false, error: "Untrusted request origin" });
   };
 }
-export function createRateLimiter({ windowMs = 15 * 60 * 1000, max = 120 } = {}) {
+export const INTERNAL_API_KEY_HEADER = "x-internal-api-key";
+
+/**
+ * True when the request carries the shared key that only the website's own
+ * server knows. Server-rendered pages all reach the API from a handful of
+ * Vercel addresses, so without this they share one visitor's allowance.
+ */
+export function isTrustedInternalRequest(req, internalKey) {
+  const sent = req.headers[INTERNAL_API_KEY_HEADER];
+  if (!internalKey || typeof sent !== "string") return false;
+  const expected = Buffer.from(internalKey);
+  const received = Buffer.from(sent);
+  return expected.length === received.length && timingSafeEqual(expected, received);
+}
+
+export function createRateLimiter({ windowMs = 15 * 60 * 1000, max = 120, internalKey } = {}) {
   const requests = new Map();
   return (req, res, next) => {
+    if (isTrustedInternalRequest(req, internalKey)) return next();
     const now = Date.now();
     const key = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown")
       .split(",")[0]

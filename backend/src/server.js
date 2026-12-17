@@ -71,7 +71,7 @@ app.use(express.json({ limit: requestBodyLimit }));
 app.use(express.urlencoded({ limit: requestBodyLimit, extended: false }));
 app.use(sanitizeRequestInput);
 app.use(requireTrustedOrigin(allowedOrigins));
-app.use(createRateLimiter());
+app.use(createRateLimiter({ internalKey: process.env.INTERNAL_API_KEY }));
 app.use(morgan("dev"));
 
 // Health check endpoints

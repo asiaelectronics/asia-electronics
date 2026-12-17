@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
+    "test": "node --test test/rate-limit.test.js",
     "dev": "node --watch src/server.js",
     "seed": "node src/scripts/seed-supabase.js",
     "seed:admin": "node src/scripts/seed-admin.js"
