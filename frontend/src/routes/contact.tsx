@@ -24,16 +24,16 @@ const enquiryTypes = [
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
-      { title: "Contact Us — Asiaelectronics" },
+      { title: "Contact Us | Asia Electronics" },
       {
         name: "description",
         content:
-          "Contact Asiaelectronics for products, parts, availability, and directions.",
+          "Contact Asia Electronics for products, parts, availability, and directions.",
       },
-      { property: "og:title", content: "Contact Us — Asiaelectronics" },
+      { property: "og:title", content: "Contact Us | Asia Electronics" },
       {
         property: "og:description",
-        content: "Get in touch with Asiaelectronics.",
+        content: "Get in touch with Asia Electronics.",
       },
     ],
     links: [{ rel: "canonical", href: "https://www.asiaelectronics.lk/contact" }],

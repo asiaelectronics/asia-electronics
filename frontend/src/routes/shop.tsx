@@ -165,13 +165,13 @@ export const Route = createFileRoute("/shop")({
   }),
   head: () => ({
     meta: [
-      { title: "Shop Electronics, Components & Parts — Asiaelectronics" },
+      { title: "Shop Electronics, Components & Parts | Asia Electronics" },
       {
         name: "description",
         content:
           "Browse electronic components, audio, lighting, solar products, mobile repair parts and equipment in Sri Lanka, priced in LKR.",
       },
-      { property: "og:title", content: "Shop Electronics & Parts — Asiaelectronics" },
+      { property: "og:title", content: "Shop Electronics & Parts | Asia Electronics" },
       {
         property: "og:description",
         content: "Filter electronics, components, repair parts, and tools by category, brand, and price.",
@@ -180,7 +180,7 @@ export const Route = createFileRoute("/shop")({
       { property: "og:url", content: "https://www.asiaelectronics.lk/shop" },
       { property: "og:image", content: "https://www.asiaelectronics.lk/logo.png" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Shop Electronics & Parts — Asiaelectronics" },
+      { name: "twitter:title", content: "Shop Electronics & Parts | Asia Electronics" },
       { name: "twitter:image", content: "https://www.asiaelectronics.lk/logo.png" },
     ],
     links: [{ rel: "canonical", href: "https://www.asiaelectronics.lk/shop" }],

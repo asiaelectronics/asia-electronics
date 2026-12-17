@@ -36,7 +36,7 @@ export const Route = createFileRoute("/order-confirmation")({
   }),
   head: () => ({
     meta: [
-      { title: "Quotation Submitted — Asiaelectronics" },
+      { title: "Quotation Submitted | Asia Electronics" },
       {
         name: "description",
         content: "Your quotation request has been saved. AEC will contact you via WhatsApp.",
