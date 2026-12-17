@@ -98,7 +98,12 @@ export const Route = createFileRoute("/product/$slug")({
       slug: params.slug,
     };
   },
-  head: ({ loaderData }) => {
+  head: ({ loaderData, match }) => {
+    // The lookup failed (e.g. the API was busy), so the product may well exist:
+    // don't tell search engines it's gone or ask them to drop it.
+    if (match.status === "error") {
+      return { meta: [{ title: "Temporarily unavailable" }] };
+    }
     if (!loaderData) {
       return {
         meta: [
