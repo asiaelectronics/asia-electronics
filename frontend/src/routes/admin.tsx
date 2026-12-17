@@ -26,7 +26,7 @@ import { useAuth } from "@/context/auth";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
-    meta: [{ title: "Admin — Asiaelectronics" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [{ title: "Admin | Asia Electronics" }, { name: "robots", content: "noindex, nofollow" }],
     links: [
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
       { rel: "icon", href: "/favicon-32x32.png", type: "image/png" },
@@ -522,7 +522,7 @@ function AdminLayout() {
                   >
                     {title}
                   </h1>
-                  <p className="text-[10px] text-zinc-500">Asiaelectronics · Admin Portal</p>
+                  <p className="text-[10px] text-zinc-500">Asia Electronics · Admin Portal</p>
                 </div>
               </div>
               <div className="ml-auto flex items-center gap-3">

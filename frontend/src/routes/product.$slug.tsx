@@ -92,7 +92,7 @@ export const Route = createFileRoute("/product/$slug")({
       metaDescription: productMetaDescription(p, categoryName),
       image: imageUrl,
       price: (p.priceCents / 100).toFixed(2),
-      brand: p.brand || "Asiaelectronics",
+      brand: p.brand || "Asia Electronics",
       sku: p.sku,
       inStock: p.stock > 0,
       slug: params.slug,
@@ -102,14 +102,14 @@ export const Route = createFileRoute("/product/$slug")({
     if (!loaderData) {
       return {
         meta: [
-          { title: "Product not found — Asiaelectronics" },
+          { title: "Product not found | Asia Electronics" },
           { name: "robots", content: "noindex" },
         ],
       };
     }
     if ("pending" in loaderData && loaderData.pending) {
       return {
-        meta: [{ title: "Product — Asiaelectronics" }],
+        meta: [{ title: "Product | Asia Electronics" }],
         links: [
           { rel: "canonical", href: `https://www.asiaelectronics.lk/product/${loaderData.slug}` },
         ],

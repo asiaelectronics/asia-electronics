@@ -162,16 +162,16 @@ export const Route = createFileRoute("/policy/$slug")({
   head: ({ loaderData }) => ({
     meta: loaderData
       ? [
-          { title: `${loaderData.title} — Asiaelectronics` },
+          { title: `${loaderData.title} | Asia Electronics` },
           {
             name: "description",
             content:
               loaderData.title === "Delivery Information"
-                ? "Delivery and order tracking information for Asiaelectronics, Sri Lanka."
-                : `${loaderData.title} and customer policies for Asiaelectronics, Sri Lanka.`,
+                ? "Delivery and order tracking information for Asia Electronics, Sri Lanka."
+                : `${loaderData.title} and customer policies for Asia Electronics, Sri Lanka.`,
           },
         ]
-      : [{ title: "Page not found — Asiaelectronics" }, { name: "robots", content: "noindex" }],
+      : [{ title: "Page not found | Asia Electronics" }, { name: "robots", content: "noindex" }],
     links: loaderData
       ? [{ rel: "canonical", href: `https://www.asiaelectronics.lk/policy/${loaderData.slug}` }]
       : [],

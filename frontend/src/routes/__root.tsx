@@ -121,13 +121,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "Electronics, repair parts, lighting, solar products and equipment from Asiaelectronics, Sri Lanka.",
+          "Electronics, repair parts, lighting, solar products and equipment from Asia Electronics, Sri Lanka.",
       },
       { property: "og:title", content: "Asia Electronics | Mobile & Electronics" },
       {
         property: "og:description",
         content:
-          "Electronics, repair parts, lighting, solar products and equipment from Asiaelectronics, Sri Lanka.",
+          "Electronics, repair parts, lighting, solar products and equipment from Asia Electronics, Sri Lanka.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

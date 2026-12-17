@@ -738,7 +738,7 @@ export interface HomepageBanner {
 }
 
 export const DEFAULT_SETTINGS: ApiSettings = {
-  storeName: "Asiaelectronics",
+  storeName: "Asia Electronics",
   whatsappNumber: "+94 74 106 6017",
   officeEmail: "aecpvt60@gmail.com",
   phone: "+94 74 106 6017",

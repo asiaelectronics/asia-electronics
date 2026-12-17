@@ -6,7 +6,7 @@ import { PageHeading } from "@/components/site/PageHeading";
 import { submitWholesaleRequestApi } from "@/services/api";
 
 export const Route = createFileRoute("/wholesale")({
-  head: () => ({ meta: [{ title: "Wholesale & Bulk Orders — Asiaelectronics" }] }),
+  head: () => ({ meta: [{ title: "Wholesale & Bulk Orders | Asia Electronics" }] }),
   component: WholesalePage,
 });
 
