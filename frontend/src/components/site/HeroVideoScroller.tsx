@@ -123,9 +123,9 @@ export function HeroVideoScroller() {
                   </div>
 
                   {/* Heading */}
-                  <h1 className="font-display text-lg sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-white leading-tight sm:leading-tight">
+                  <h2 className="font-display text-lg sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-white leading-tight sm:leading-tight">
                     {slide.title}
-                  </h1>
+                  </h2>
 
                   {/* Description */}
                   <p className="mt-2 hidden text-[11px] font-medium leading-relaxed text-zinc-200 sm:mt-4 sm:block sm:line-clamp-3 sm:text-sm lg:text-base">

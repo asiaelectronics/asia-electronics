@@ -6,7 +6,23 @@ import { PageHeading } from "@/components/site/PageHeading";
 import { submitWholesaleRequestApi } from "@/services/api";
 
 export const Route = createFileRoute("/wholesale")({
-  head: () => ({ meta: [{ title: "Wholesale & Bulk Orders | Asia Electronics" }] }),
+  head: () => {
+    const title = "Wholesale & Bulk Orders | Asia Electronics";
+    const description =
+      "Request a wholesale quotation for electronic components, repair parts, lighting and accessories in bulk. Attach your item list and Asia Electronics will reply with prices.";
+    const url = "https://www.asiaelectronics.lk/wholesale";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: url },
+        { property: "og:type", content: "website" },
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
+  },
   component: WholesalePage,
 });
 
@@ -67,9 +83,9 @@ function WholesalePage() {
           <p className="text-xs font-extrabold uppercase tracking-[0.24em] text-primary">
             Business supply solutions
           </p>
-          <h1 className="mt-4 max-w-3xl font-display text-3xl font-black uppercase leading-tight sm:text-4xl">
+          <h2 className="mt-4 max-w-3xl font-display text-3xl font-black uppercase leading-tight sm:text-4xl">
             Request a wholesale quotation
-          </h1>
+          </h2>
           <p className="mt-5 max-w-3xl text-sm leading-7 text-ink-foreground/75 sm:text-base">
             Tell us the products, quantities and specifications you need. You can attach a PDF item
             list, business registration or invoice and our team will prepare a quotation.
