@@ -1,7 +1,6 @@
 /**
  * Builds /sitemap.xml from the live product list, so every product that is on
- * the shop is listed and categories that no longer have products drop out on
- * their own. Served by src/server.ts; Vercel caches it for an hour.
+ * the shop is listed. Served by src/server.ts; Vercel caches it for an hour.
  */
 export const SITE_URL = "https://www.asiaelectronics.lk";
 
@@ -22,7 +21,6 @@ const STATIC_PATHS: Array<{ path: string; changefreq: string; priority: string }
 
 export type SitemapProduct = {
   slug?: string | null;
-  category?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
 };
@@ -51,18 +49,9 @@ export function buildSitemapXml(products: SitemapProduct[], siteUrl = SITE_URL):
     priority: p.priority,
   }));
 
-  // Only categories that actually have products: empty or deleted categories
-  // show "All Products" and should not be offered to search engines.
-  const categories = [
-    ...new Set(products.map((p) => p.category?.trim()).filter((c): c is string => !!c)),
-  ].sort();
-  for (const category of categories) {
-    entries.push({
-      loc: `${siteUrl}/shop?category=${encodeURIComponent(category)}`,
-      changefreq: "weekly",
-      priority: "0.8",
-    });
-  }
+  // Category pages (/shop?category=...) are left out on purpose: they currently
+  // declare /shop as their canonical, so listing them sends mixed signals.
+  // Add them back once each category page has its own canonical URL.
 
   const seen = new Set<string>();
   for (const product of products) {

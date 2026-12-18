@@ -23,11 +23,9 @@ describe("buildSitemapXml", () => {
     expect(xml).toContain("product/led-bulb</loc><changefreq>");
   });
 
-  it("only lists categories that have products, with & escaped", () => {
-    expect(xml).toContain("shop?category=lighting");
-    expect(xml).toContain("shop?category=mobile");
+  it("leaves category pages out until they have their own canonical", () => {
+    expect(xml).not.toContain("category=");
     expect(xml).not.toContain("car-bike-holders");
-    expect(buildSitemapXml([{ slug: "a", category: "x&y" }])).toContain("category=x%26y");
   });
 });
 
