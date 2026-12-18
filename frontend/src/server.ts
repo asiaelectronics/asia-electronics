@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { installInternalApiKey } from "./lib/internal-api";
+import { sitemapResponse } from "./lib/sitemap";
 import { getApiBaseUrl } from "./services/api";
 
 // Server-rendered pages must not use up the per-visitor API rate limit.
@@ -51,6 +52,12 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    if (
+      new URL(request.url).pathname === "/sitemap.xml" &&
+      ["GET", "HEAD"].includes(request.method)
+    ) {
+      return sitemapResponse(getApiBaseUrl());
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
