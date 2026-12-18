@@ -135,6 +135,21 @@ const POLICY_CONTENT: Record<string, { intro: string; sections: Array<[string, s
   },
 };
 
+const POLICY_DESCRIPTIONS: Record<string, string> = {
+  delivery:
+    "How Asia Electronics confirms, charges for and delivers orders across Sri Lanka, and how to track your order status online.",
+  returns:
+    "How to return an incorrect or damaged item to Asia Electronics: what to keep, how to contact us first, and which items cannot be returned.",
+  warranty:
+    "Warranty support for products bought from Asia Electronics: what is covered, how to make a claim with your invoice, and common exclusions.",
+  privacy:
+    "What personal details Asia Electronics collects when you order or send an enquiry, how we use them, and how to update them. We never sell your data.",
+  terms:
+    "Terms for buying from Asia Electronics: product information, prices and availability, quotations, and checking part compatibility before you order.",
+  cookies:
+    "How asiaelectronics.lk uses cookies and browser storage for your cart, account and quotations, the anonymous analytics we run, and how to manage them.",
+};
+
 const POLICIES: Record<string, string> = {
   delivery: "Delivery Information",
   returns: "Returns & Refunds",
@@ -166,9 +181,8 @@ export const Route = createFileRoute("/policy/$slug")({
           {
             name: "description",
             content:
-              loaderData.title === "Delivery Information"
-                ? "Delivery and order tracking information for Asia Electronics, Sri Lanka."
-                : `${loaderData.title} and customer policies for Asia Electronics, Sri Lanka.`,
+              POLICY_DESCRIPTIONS[loaderData.slug] ??
+              `${loaderData.title} for Asia Electronics, Sri Lanka.`,
           },
         ]
       : [{ title: "Page not found | Asia Electronics" }, { name: "robots", content: "noindex" }],
@@ -316,9 +330,9 @@ function DeliveryTracker() {
               <div className="grid h-11 w-11 place-items-center rounded-full bg-primary/10 text-primary">
                 <PackageSearch className="h-5 w-5" />
               </div>
-              <h1 className="mt-5 font-display text-2xl font-black uppercase leading-tight text-foreground sm:text-3xl">
+              <h2 className="mt-5 font-display text-2xl font-black uppercase leading-tight text-foreground sm:text-3xl">
                 Track your delivery
-              </h1>
+              </h2>
               <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
                 Enter your order or quotation ID to see the latest progress from our team.
               </p>
