@@ -124,6 +124,9 @@ function Index() {
           <SpecialOfferBanner />
         </Suspense>
       )}
+      <h1 className="sr-only">
+        Asia Electronics: electronic components, repair parts and accessories in Sri Lanka
+      </h1>
       <HeroVideoScroller />
       {HOMEPAGE_VIDEO_ENABLED && settings.homepageVideo.url && (
         <section className="container-shop pt-4 sm:pt-6" aria-label="Featured video">
