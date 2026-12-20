@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { getStoredProducts } from "@/services/catalog";
+import { findKnownProduct } from "@/services/catalog";
 import type { Product } from "@/lib/types";
 import { trackProductAnalyticsEvent } from "@/services/api";
 
@@ -27,7 +27,7 @@ type Action =
   | { type: "hydrate"; lines: CartLine[] };
 
 const STORAGE_KEY = "ae-demo-cart";
-const findProduct = (id: string) => getStoredProducts().find((p) => p.id === id);
+const findProduct = findKnownProduct;
 const cap = (id: string, qty: number) => Math.max(0, Math.min(qty, findProduct(id)?.stock ?? 0));
 
 export function reducer(state: CartLine[], a: Action): CartLine[] {
