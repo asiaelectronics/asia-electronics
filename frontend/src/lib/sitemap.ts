@@ -2,6 +2,8 @@
  * Builds /sitemap.xml from the live product list, so every product that is on
  * the shop is listed. Served by src/server.ts; Vercel caches it for an hour.
  */
+import { categoryUrl } from "./shop-seo";
+
 export const SITE_URL = "https://www.asiaelectronics.lk";
 
 const STATIC_PATHS: Array<{ path: string; changefreq: string; priority: string }> = [
@@ -21,6 +23,7 @@ const STATIC_PATHS: Array<{ path: string; changefreq: string; priority: string }
 
 export type SitemapProduct = {
   slug?: string | null;
+  category?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
 };
@@ -49,9 +52,23 @@ export function buildSitemapXml(products: SitemapProduct[], siteUrl = SITE_URL):
     priority: p.priority,
   }));
 
-  // Category pages (/shop?category=...) are left out on purpose: they currently
-  // declare /shop as their canonical, so listing them sends mixed signals.
-  // Add them back once each category page has its own canonical URL.
+  // Only categories that have products: empty ones tell Google not to list them.
+  const categoryDates = new Map<string, string | undefined>();
+  for (const product of products) {
+    const category = product.category?.trim();
+    if (!category) continue;
+    const date = isoDate(product.updatedAt) ?? isoDate(product.createdAt);
+    const newest = categoryDates.get(category);
+    categoryDates.set(category, !newest || (date && date > newest) ? date : newest);
+  }
+  for (const [category, lastmod] of categoryDates) {
+    entries.push({
+      loc: categoryUrl(category, siteUrl),
+      lastmod,
+      changefreq: "daily",
+      priority: "0.8",
+    });
+  }
 
   const seen = new Set<string>();
   for (const product of products) {

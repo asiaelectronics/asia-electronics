@@ -23,9 +23,11 @@ describe("buildSitemapXml", () => {
     expect(xml).toContain("product/led-bulb</loc><changefreq>");
   });
 
-  it("leaves category pages out until they have their own canonical", () => {
-    expect(xml).not.toContain("category=");
-    expect(xml).not.toContain("car-bike-holders");
+  it("lists each category that has products once, with its newest product date", () => {
+    expect(xml.match(/category=electronic-components</g)).toHaveLength(1);
+    expect(xml).toContain("shop?category=electronic-components</loc><lastmod>2026-11-02</lastmod>");
+    expect(xml).toContain("shop?category=lighting</loc><changefreq>");
+    expect(xml).not.toContain("category=audio");
   });
 });
 

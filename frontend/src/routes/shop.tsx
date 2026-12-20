@@ -21,6 +21,9 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { attributeOptions, productsQuery, useCatalog } from "@/services/catalog";
+import { getApiBaseUrl } from "@/services/api";
+import { categories as defaultCategories } from "@/data/catalog";
+import { fetchCategoryCount, needsCategoryCount, shopSeo } from "@/lib/shop-seo";
 import type { Category, CategorySlug, SortKey } from "@/lib/types";
 import { ProductGrid, ProductGridSkeleton } from "@/components/site/ProductCard";
 import { PageHeading } from "@/components/site/PageHeading";
@@ -163,28 +166,37 @@ export const Route = createFileRoute("/shop")({
     sort: SORTS.some((o) => o.value === s.sort) ? (s.sort as SortKey) : undefined,
     page: num(s.page),
   }),
-  head: () => ({
-    meta: [
-      { title: "Shop Electronics, Components & Parts | Asia Electronics" },
-      {
-        name: "description",
-        content:
-          "Browse electronic components, audio, lighting, solar products, mobile repair parts and equipment in Sri Lanka, priced in LKR.",
-      },
-      { property: "og:title", content: "Shop Electronics & Parts | Asia Electronics" },
-      {
-        property: "og:description",
-        content: "Filter electronics, components, repair parts, and tools by category, brand, and price.",
-      },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://www.asiaelectronics.lk/shop" },
-      { property: "og:image", content: "https://www.asiaelectronics.lk/logo.png" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Shop Electronics & Parts | Asia Electronics" },
-      { name: "twitter:image", content: "https://www.asiaelectronics.lk/logo.png" },
-    ],
-    links: [{ rel: "canonical", href: "https://www.asiaelectronics.lk/shop" }],
-  }),
+  loaderDeps: ({ search }) => ({ category: search.category }),
+  // Server only: lets search engines be told when a category is empty. Never
+  // delays browsing inside the shop, or categories known to have products.
+  loader: ({ deps }): { categoryCount?: number | undefined } | Promise<{ categoryCount?: number | undefined }> =>
+    typeof window === "undefined" && needsCategoryCount(deps.category)
+      ? fetchCategoryCount(getApiBaseUrl(), deps.category).then((categoryCount) => ({ categoryCount }))
+      : {},
+  head: ({ match, loaderData }) => {
+    const { category } = match.search;
+    const seo = shopSeo(
+      match.search,
+      defaultCategories.find((c) => c.slug === category)?.name,
+      loaderData?.categoryCount,
+    );
+    return {
+      meta: [
+        { title: seo.title },
+        { name: "description", content: seo.description },
+        ...(seo.noindex ? [{ name: "robots", content: "noindex, follow" }] : []),
+        { property: "og:title", content: seo.title },
+        { property: "og:description", content: seo.description },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: seo.canonical },
+        { property: "og:image", content: "https://www.asiaelectronics.lk/logo.png" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: seo.title },
+        { name: "twitter:image", content: "https://www.asiaelectronics.lk/logo.png" },
+      ],
+      links: seo.noindex ? [] : [{ rel: "canonical", href: seo.canonical }],
+    };
+  },
   component: ShopPage,
   errorComponent: () => (
     <div className="container-shop py-20 text-center">
