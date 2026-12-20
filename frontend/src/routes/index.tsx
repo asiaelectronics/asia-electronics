@@ -2,10 +2,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { images } from "@/data/catalog";
 import labeledElectronicComponents from "@/assets/imgs/Labeled Electronic Components on Checkerboard.png";
-import type { SortKey } from "@/lib/types";
+import type { Product, SortKey } from "@/lib/types";
 import { useCatalog } from "@/services/catalog";
+import { isHotSeller, loadHomeProducts } from "@/services/storefront";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { CategoryProductSection } from "@/components/site/CategoryProductSection";
+import { FirstProducts } from "@/components/site/FirstProducts";
 import { ProductCard } from "@/components/site/ProductCard";
 import { HeroVideoScroller } from "@/components/site/HeroVideoScroller";
 import { useSettings } from "@/context/settings";
@@ -18,6 +20,9 @@ const SpecialOfferBanner = lazy(() =>
 );
 
 export const Route = createFileRoute("/")({
+  // Server only and not awaited: the page is sent at once, the products follow.
+  loader: (): { firstProducts?: Promise<Product[] | null> | undefined } =>
+    typeof window === "undefined" ? { firstProducts: loadHomeProducts() } : {},
   head: () => {
     const localBusinessSchema = {
       "@context": "https://schema.org",
@@ -76,6 +81,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { categories, products: allProducts, brandLogos } = useCatalog();
+  const { firstProducts } = Route.useLoaderData();
   const { settings } = useSettings();
   const [showAllBrands, setShowAllBrands] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
@@ -112,10 +118,18 @@ function Index() {
     return Array.from(map.values()).sort((a, b) => b.count - a.count);
   }, [allProducts, brandLogos]);
 
-  const hotSellingProducts = useMemo(
-    () => allProducts.filter((product) => product.featured && product.stock > 0).slice(0, 8),
-    [allProducts],
-  );
+  // Products sent with the page stand in until the full catalogue has loaded.
+  const withProducts = (
+    render: (products: Product[]) => React.ReactNode,
+    fallback: React.ReactNode = null,
+  ) =>
+    allProducts.length > 0 ? (
+      render(allProducts)
+    ) : (
+      <FirstProducts promise={firstProducts} getProducts={(items) => items} fallback={fallback}>
+        {render}
+      </FirstProducts>
+    );
 
   return (
     <>
@@ -353,21 +367,9 @@ function Index() {
       )}
 
       {/* Hot selling products are controlled by the product Featured flag in Admin. */}
-      {hotSellingProducts.length > 0 && (
-        <section className="container-shop mt-16">
-          <SectionHead
-            title="Hot Selling Products"
-            to="/shop"
-            cta="View all"
-            search={{ sort: "featured" }}
-          />
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {hotSellingProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </section>
-      )}
+      {withProducts((products) => (
+        <HotSellingProducts products={products.filter(isHotSeller).slice(0, 8)} />
+      ))}
 
       {/* Categories */}
       <section className="container-shop mt-16">
@@ -429,10 +431,21 @@ function Index() {
 
       {/* â”€â”€â”€ Category Product Carousel Sections (Matching Reference Screenshots) â”€â”€â”€ */}
       <div className="mt-10 sm:mt-12">
-        {categories.map((cat) => {
-          const catProducts = allProducts.filter((p) => p.category === cat.slug);
-          return <CategoryProductSection key={cat.slug} category={cat} products={catProducts} />;
-        })}
+        {withProducts(
+          (products) =>
+            categories.map((cat) => (
+              <CategoryProductSection
+                key={cat.slug}
+                category={cat}
+                products={products.filter((p) => p.category === cat.slug)}
+              />
+            )),
+          categories
+            .slice(0, 2)
+            .map((cat) => (
+              <CategoryProductSection key={cat.slug} category={cat} products={[]} isLoading />
+            )),
+        )}
       </div>
 
       <section className="container-shop mt-16 grid gap-8 lg:grid-cols-2">
@@ -496,5 +509,24 @@ function SectionHead({
         {cta}
       </Link>
     </div>
+  );
+}
+
+function HotSellingProducts({ products }: { products: Product[] }) {
+  if (products.length === 0) return null;
+  return (
+    <section className="container-shop mt-16">
+      <SectionHead
+        title="Hot Selling Products"
+        to="/shop"
+        cta="View all"
+        search={{ sort: "featured" }}
+      />
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {products.map((product) => (
+          <ProductCard key={product.id} product={product} />
+        ))}
+      </div>
+    </section>
   );
 }

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
   ChevronLeft,
   ChevronRight,
@@ -13,7 +13,14 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { productQuery, relatedQuery, categories, sanitizeAssetPath } from "@/services/catalog";
+import {
+  productQuery,
+  relatedQuery,
+  categories,
+  rememberProducts,
+  sanitizeAssetPath,
+} from "@/services/catalog";
+import { loadRelatedProducts } from "@/services/storefront";
 import { fetchProductForSeo, trackProductAnalyticsEvent } from "@/services/api";
 import { useCart } from "@/context/cart";
 import { useSettings } from "@/context/settings";
@@ -63,6 +70,8 @@ function buildWhatsAppUrl(
 
 export const Route = createFileRoute("/product/$slug")({
   loader: async ({ context, params }) => {
+    const relatedRequest =
+      typeof window === "undefined" ? loadRelatedProducts(params.slug) : undefined;
     const p =
       typeof window === "undefined"
         ? await fetchProductForSeo(params.slug)
@@ -80,7 +89,13 @@ export const Route = createFileRoute("/product/$slug")({
     if (typeof window === "undefined") {
       context.queryClient.setQueryData(productQuery(params.slug).queryKey, p);
     }
-    context.queryClient.ensureQueryData(relatedQuery(params.slug));
+    // Related products load alongside; don't hold the page up for them.
+    const related = relatedRequest
+      ? await Promise.race([
+          relatedRequest,
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 500)),
+        ])
+      : null;
     const firstImg = sanitizeAssetPath(p.images?.[0]);
     const imageUrl = firstImg.startsWith("http")
       ? firstImg
@@ -96,6 +111,7 @@ export const Route = createFileRoute("/product/$slug")({
       sku: p.sku,
       inStock: p.stock > 0,
       slug: params.slug,
+      related: related ?? undefined,
     };
   },
   head: ({ loaderData, match }) => {
@@ -195,7 +211,10 @@ function ProductDetails() {
   const { slug } = Route.useParams();
   const navigate = useNavigate();
   const { data: product } = useSuspenseQuery(productQuery(slug));
-  const { data: related } = useSuspenseQuery(relatedQuery(slug));
+  const firstRelated = Route.useLoaderData({ select: (data) => data?.related });
+  if (firstRelated) rememberProducts(firstRelated);
+  const { data: loadedRelated } = useQuery(relatedQuery(slug));
+  const related = loadedRelated ?? firstRelated ?? [];
   const cart = useCart();
   const { whatsappDigits } = useSettings();
   const [img, setImg] = useState(0);

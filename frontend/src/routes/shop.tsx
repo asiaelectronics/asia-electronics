@@ -22,10 +22,12 @@ import {
 import { useEffect, useState } from "react";
 import { attributeOptions, productsQuery, useCatalog } from "@/services/catalog";
 import { getApiBaseUrl } from "@/services/api";
+import { loadShopPage } from "@/services/storefront";
 import { categories as defaultCategories } from "@/data/catalog";
 import { fetchCategoryCount, needsCategoryCount, shopSeo } from "@/lib/shop-seo";
-import type { Category, CategorySlug, SortKey } from "@/lib/types";
+import type { Category, CategorySlug, ProductPage, SortKey } from "@/lib/types";
 import { ProductGrid, ProductGridSkeleton } from "@/components/site/ProductCard";
+import { FirstProducts } from "@/components/site/FirstProducts";
 import { PageHeading } from "@/components/site/PageHeading";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -150,6 +152,17 @@ const LEGACY_CATEGORY_REDIRECTS: Record<string, CategorySlug> = {
   "kitchen-appliances": "appliance-spare-parts",
 };
 
+type ShopLoaderData = {
+  categoryCount?: number | undefined;
+  firstPage?: Promise<ProductPage | null> | undefined;
+};
+
+const toQuery = (search: ShopSearch) => ({
+  ...search,
+  brands: search.brands?.split(",").filter(Boolean) ?? [],
+  page: search.page ?? 1,
+});
+
 export const Route = createFileRoute("/shop")({
   validateSearch: (s: Partial<Record<keyof ShopSearch, unknown>>): ShopSearch => ({
     q: typeof s.q === "string" && s.q ? s.q : undefined,
@@ -166,13 +179,19 @@ export const Route = createFileRoute("/shop")({
     sort: SORTS.some((o) => o.value === s.sort) ? (s.sort as SortKey) : undefined,
     page: num(s.page),
   }),
-  loaderDeps: ({ search }) => ({ category: search.category }),
-  // Server only: lets search engines be told when a category is empty. Never
-  // delays browsing inside the shop, or categories known to have products.
-  loader: ({ deps }): { categoryCount?: number | undefined } | Promise<{ categoryCount?: number | undefined }> =>
-    typeof window === "undefined" && needsCategoryCount(deps.category)
-      ? fetchCategoryCount(getApiBaseUrl(), deps.category).then((categoryCount) => ({ categoryCount }))
-      : {},
+  loaderDeps: ({ search }) => search,
+  // Server only, so browsing inside the shop is never delayed. The products are
+  // not awaited: the page is sent at once and they follow in the same response.
+  loader: ({ deps }): ShopLoaderData | Promise<ShopLoaderData> => {
+    if (typeof window !== "undefined") return {};
+    const firstPage = loadShopPage(toQuery(deps));
+    if (!needsCategoryCount(deps.category)) return { firstPage };
+    // Lets search engines be told when a category is empty.
+    return fetchCategoryCount(getApiBaseUrl(), deps.category).then((categoryCount) => ({
+      categoryCount,
+      firstPage,
+    }));
+  },
   head: ({ match, loaderData }) => {
     const { category } = match.search;
     const seo = shopSeo(
@@ -210,8 +229,9 @@ function ShopPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/shop" });
   const { categories, brands, brandLogos } = useCatalog();
-  const brandList = search.brands?.split(",").filter(Boolean) ?? [];
-  const query = { ...search, brands: brandList, page: search.page ?? 1 };
+  const { firstPage } = Route.useLoaderData();
+  const query = toQuery(search);
+  const brandList = query.brands;
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     ...productsQuery(query),
     placeholderData: keepPreviousData,
@@ -262,7 +282,17 @@ function ShopPage() {
       >
         <div className="mt-2 flex items-end justify-between gap-4">
           <p className="text-sm text-muted-foreground" aria-live="polite">
-            {data ? `${data.total} product${data.total === 1 ? "" : "s"}` : "Loading…"}
+            {data ? (
+              productCount(data)
+            ) : (
+              <FirstProducts
+                promise={firstPage}
+                getProducts={(page) => page.items}
+                fallback="Loading…"
+              >
+                {productCount}
+              </FirstProducts>
+            )}
           </p>
           <label className="hidden items-center gap-2 text-sm lg:flex">
             <span className="text-muted-foreground">Sort by</span>
@@ -317,7 +347,15 @@ function ShopPage() {
           </div>
 
           {isLoading ? (
-            <ProductGridSkeleton />
+            <FirstProducts
+              promise={firstPage}
+              getProducts={(page) => page.items}
+              fallback={<ProductGridSkeleton />}
+            >
+              {(page) => (
+                <ShopResults data={page} update={update} clear={() => navigate({ search: {} })} />
+              )}
+            </FirstProducts>
           ) : isError ? (
             <div className="border border-border p-10 text-center">
               <p className="font-semibold">Something went wrong loading products.</p>
@@ -325,58 +363,79 @@ function ShopPage() {
                 Try again
               </Button>
             </div>
-          ) : data && data.items.length === 0 ? (
-            <div className="border border-border p-10 text-center">
-              <p className="font-display text-lg font-extrabold">No products match</p>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Try removing a filter or searching for a different term.
-              </p>
-              <Button className="mt-5 rounded-none" onClick={() => navigate({ search: {} })}>
-                Clear search & filters
-              </Button>
-            </div>
           ) : data ? (
             <div className={isFetching ? "opacity-60 transition-opacity" : ""}>
-              <ProductGrid products={data.items} />
-              {data.pages > 1 && (
-                <nav
-                  className="mt-8 flex flex-wrap items-center justify-center gap-1 sm:gap-2"
-                  aria-label="Pagination"
-                >
-                  <PageBtn
-                    disabled={data.page <= 1}
-                    onClick={() => update({ page: data.page - 1 })}
-                    label="Previous page"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </PageBtn>
-                  {paginationItems(data.page, data.pages).map((item) =>
-                    typeof item === "number" ? (
-                      <PageBtn
-                        key={item}
-                        active={item === data.page}
-                        onClick={() => update({ page: item })}
-                        label={`Page ${item}`}
-                      >
-                        {item}
-                      </PageBtn>
-                    ) : (
-                      <span key={item} className="grid h-10 w-6 place-items-center text-muted-foreground" aria-hidden="true">…</span>
-                    ),
-                  )}
-                  <PageBtn
-                    disabled={data.page >= data.pages}
-                    onClick={() => update({ page: data.page + 1 })}
-                    label="Next page"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </PageBtn>
-                </nav>
-              )}
+              <ShopResults data={data} update={update} clear={() => navigate({ search: {} })} />
             </div>
           ) : null}
         </div>
       </div>
+    </>
+  );
+}
+
+const productCount = (page: ProductPage) => `${page.total} product${page.total === 1 ? "" : "s"}`;
+
+function ShopResults({
+  data,
+  update,
+  clear,
+}: {
+  data: ProductPage;
+  update: (patch: Partial<ShopSearch>) => void;
+  clear: () => void;
+}) {
+  if (data.items.length === 0) {
+    return (
+      <div className="border border-border p-10 text-center">
+        <p className="font-display text-lg font-extrabold">No products match</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Try removing a filter or searching for a different term.
+        </p>
+        <Button className="mt-5 rounded-none" onClick={clear}>
+          Clear search & filters
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <>
+      <ProductGrid products={data.items} />
+      {data.pages > 1 && (
+        <nav
+          className="mt-8 flex flex-wrap items-center justify-center gap-1 sm:gap-2"
+          aria-label="Pagination"
+        >
+          <PageBtn
+            disabled={data.page <= 1}
+            onClick={() => update({ page: data.page - 1 })}
+            label="Previous page"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </PageBtn>
+          {paginationItems(data.page, data.pages).map((item) =>
+            typeof item === "number" ? (
+              <PageBtn
+                key={item}
+                active={item === data.page}
+                onClick={() => update({ page: item })}
+                label={`Page ${item}`}
+              >
+                {item}
+              </PageBtn>
+            ) : (
+              <span key={item} className="grid h-10 w-6 place-items-center text-muted-foreground" aria-hidden="true">…</span>
+            ),
+          )}
+          <PageBtn
+            disabled={data.page >= data.pages}
+            onClick={() => update({ page: data.page + 1 })}
+            label="Next page"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </PageBtn>
+        </nav>
+      )}
     </>
   );
 }

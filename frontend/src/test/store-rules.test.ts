@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { reducer, DELIVERY_FLAT_CENTS, FREE_DELIVERY_OVER_CENTS } from "@/context/cart";
-import { listProducts } from "@/services/catalog";
+import { listProducts, saveStoredProducts } from "@/services/catalog";
 import { products } from "@/data/catalog";
 import { checkoutSchema } from "@/routes/checkout";
 
 const lowStock = products.find((p) => p.sku === "AE-AUD-2004")!; // stock 3, has variants
+
+// The shop no longer falls back to the sample products, so load them explicitly.
+beforeAll(() => saveStoredProducts(products));
 
 describe("cart stock cap", () => {
   it("never exceeds stock for one line", () => {

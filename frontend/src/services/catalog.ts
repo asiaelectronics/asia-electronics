@@ -7,9 +7,7 @@
 import { useEffect, useState } from "react";
 import { queryOptions } from "@tanstack/react-query";
 import {
-  brands as defaultBrands,
   categories as defaultCategories,
-  products as defaultProducts,
   images,
 } from "@/data/catalog";
 import type { Brand, Category, Product, ProductPage, ProductQuery } from "@/lib/types";
@@ -151,14 +149,7 @@ export async function syncCatalogWithBackend() {
       ]);
 
       if (prodRes && Array.isArray(prodRes.products)) {
-        const sanitizedProds = prodRes.products.map((p) => ({
-          ...p,
-          images:
-            Array.isArray(p.images) && p.images.length > 0
-              ? p.images.map((img) => sanitizeAssetPath(img))
-              : ["/assets/imgs/electronic-components.png"],
-        }));
-        saveStoredProducts(sanitizedProds);
+        saveStoredProducts(prodRes.products.map(withDisplayImages));
       }
       if (cats && Array.isArray(cats) && cats.length > 0) {
         // Categories loaded directly from the Supabase database
@@ -184,6 +175,8 @@ export async function syncCatalogWithBackend() {
     } catch (err) {
       console.warn("Catalog sync with Supabase failed, using cached:", err);
     }
+    // Let a later call try again if nothing could be loaded.
+    if (!hasStoredProducts()) initialSyncPromise = null;
   })();
 
   return initialSyncPromise;
@@ -201,12 +194,52 @@ function slugify(s: string) {
 
 // â”€â”€â”€ Storage Accessors â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+export function withDisplayImages(p: Product): Product {
+  return {
+    ...p,
+    images:
+      Array.isArray(p.images) && p.images.length > 0
+        ? p.images.map((img) => sanitizeAssetPath(img))
+        : ["/assets/imgs/electronic-components.png"],
+  };
+}
+
+/** False until this browser has loaded the real catalogue at least once. */
+function hasStoredProducts(): boolean {
+  if (typeof window === "undefined") return false;
+  if (sessionProducts) return true;
+  try {
+    return localStorage.getItem(PRODUCTS_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+async function ensureStoredProducts(): Promise<void> {
+  if (hasStoredProducts()) return;
+  await syncCatalogWithBackend();
+  if (!hasStoredProducts()) throw new Error("The product catalogue could not be loaded");
+}
+
+// Products shown before the full catalogue arrives (sent with the page).
+const knownProducts = new Map<string, Product>();
+
+export function rememberProducts(items: Product[]): void {
+  if (typeof window === "undefined") return;
+  items.forEach((p) => knownProducts.set(p.id, p));
+}
+
+export function findKnownProduct(id: string): Product | undefined {
+  return getStoredProducts().find((p) => p.id === id) ?? knownProducts.get(id);
+}
+
+/** Empty until the real catalogue has loaded; never falls back to sample data. */
 export function getStoredProducts(): Product[] {
-  if (typeof window === "undefined") return defaultProducts;
+  if (typeof window === "undefined") return [];
   if (sessionProducts) return sessionProducts;
   try {
     const raw = localStorage.getItem(PRODUCTS_STORAGE_KEY);
-    if (raw === null) return defaultProducts;
+    if (raw === null) return [];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
       return parsed.map((p: Product) => ({
@@ -217,9 +250,9 @@ export function getStoredProducts(): Product[] {
             : ["/assets/imgs/electronic-components.png"],
       }));
     }
-    return defaultProducts;
+    return [];
   } catch {
-    return defaultProducts;
+    return [];
   }
 }
 
@@ -1101,6 +1134,17 @@ export async function clearAllProducts(): Promise<void> {
 
 export async function listProducts(query: ProductQuery = {}): Promise<ProductPage> {
   await delay(60);
+  await ensureStoredProducts();
+  const filterKey = getStoredCategories().find((c) => c.slug === query.category)?.filterKey;
+  return selectProducts(getStoredProducts(), query, filterKey);
+}
+
+/** Filters, sorts and pages a product list. Shared by the browser and the server. */
+export function selectProducts(
+  products: Product[],
+  query: ProductQuery,
+  filterKey?: string,
+): ProductPage {
   const {
     q,
     category,
@@ -1114,7 +1158,7 @@ export async function listProducts(query: ProductQuery = {}): Promise<ProductPag
     page = 1,
     pageSize = 8,
   } = query;
-  let items = getStoredProducts().slice();
+  let items = products.slice();
 
   if (q) {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -1134,9 +1178,8 @@ export async function listProducts(query: ProductQuery = {}): Promise<ProductPag
   if (max != null) items = items.filter((p) => p.priceCents <= max * 100);
   if (inStock) items = items.filter((p) => p.stock > 0);
 
-  if (attr && category) {
-    const key = getStoredCategories().find((c) => c.slug === category)?.filterKey;
-    if (key) items = items.filter((p) => p.attributes[key] === attr);
+  if (attr && category && filterKey) {
+    items = items.filter((p) => p.attributes[filterKey] === attr);
   }
 
   const sorters: Record<string, (a: (typeof items)[number], b: (typeof items)[number]) => number> =
@@ -1184,7 +1227,9 @@ export async function getProduct(slug: string): Promise<Product | null> {
             : ["/assets/imgs/electronic-components.png"],
       };
 
-      if (typeof window !== "undefined") {
+      rememberProducts([sanitized]);
+      // Saving one product on its own would look like a complete catalogue.
+      if (hasStoredProducts()) {
         try {
           const current = getStoredProducts();
           const idx = current.findIndex((p) => p.id === sanitized.id || p.slug === sanitized.slug);
@@ -1211,6 +1256,7 @@ export async function getProduct(slug: string): Promise<Product | null> {
 
 export async function getRelated(slug: string): Promise<Product[]> {
   await delay(50);
+  await ensureStoredProducts();
   const products = getStoredProducts();
   let p = products.find(
     (x) => x.slug === slug || x.id === slug || x.sku.toLowerCase() === slug.toLowerCase(),
@@ -1226,10 +1272,18 @@ export async function getRelated(slug: string): Promise<Product[]> {
 
   if (!p) return [];
 
-  const pool = products;
-  return pool
+  return sameCategory(products, p);
+}
+
+function sameCategory(products: Product[], p: Product): Product[] {
+  return products
     .filter((x) => x.category === p.category && x.slug !== p.slug && x.id !== p.id)
     .slice(0, 4);
+}
+
+export function relatedProducts(products: Product[], slug: string): Product[] {
+  const p = products.find((x) => x.slug === slug);
+  return p ? sameCategory(products, p) : [];
 }
 
 export function attributeOptions(category: string) {
@@ -1251,12 +1305,12 @@ export function attributeOptions(category: string) {
 // â”€â”€â”€ React Hook for Live Catalog Updates â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export function useCatalog() {
-  // Use identical seed data during SSR and the first browser render. Reading
+  // Start empty during SSR and the first browser render. Reading
   // localStorage here would make hydration differ whenever a visitor has a
   // newer catalogue cache than the server-rendered page.
-  const [products, setProducts] = useState<Product[]>(defaultProducts);
+  const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>(defaultCategories);
-  const [brands, setBrands] = useState<string[]>(defaultBrands);
+  const [brands, setBrands] = useState<string[]>([]);
   const [brandLogos, setBrandLogos] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -1302,7 +1356,7 @@ export function useCatalog() {
   };
 }
 
-export { defaultBrands as brands, defaultCategories as categories, defaultProducts as products };
+export { defaultCategories as categories };
 
 export const productsQuery = (q: ProductQuery) =>
   queryOptions({ queryKey: ["products", q], queryFn: () => listProducts(q) });
