@@ -1,23 +1,39 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Play, Pause, Sparkles } from "lucide-react";
-import { useSettings } from "@/context/settings";
+import type { HomepageBanner } from "@/services/api";
 
-export function HeroVideoScroller() {
-  const { settings } = useSettings();
-  const slides = (settings.homepageBanners ?? []).map((banner) => ({
-        id: banner.id,
-        poster: banner.image,
-        mobilePoster: banner.image,
-        badge: banner.badge,
-        badgeIcon: Sparkles,
-        title: banner.title,
-        description: banner.description,
-        primaryCta: { text: banner.buttonText, to: "/shop" as const, search: { category: banner.category } },
-        secondaryCta: banner.secondaryButtonText && banner.secondaryButtonUrl
-          ? { text: banner.secondaryButtonText, url: banner.secondaryButtonUrl }
-          : undefined,
-      }));
+const FRAME =
+  "relative h-[240px] w-full overflow-hidden rounded-md border border-zinc-800 bg-black shadow-xl sm:h-[440px] lg:h-[500px]";
+
+/** Holds the banner's exact space while the banners are on their way. */
+export function HeroPlaceholder() {
+  return (
+    <section className="container-shop pt-4 sm:pt-6" aria-hidden="true">
+      <div className={FRAME} />
+    </section>
+  );
+}
+
+export function HeroVideoScroller({ banners }: { banners: HomepageBanner[] }) {
+  const slides = banners.map((banner) => ({
+    id: banner.id,
+    poster: banner.image,
+    mobilePoster: banner.image,
+    badge: banner.badge,
+    badgeIcon: Sparkles,
+    title: banner.title,
+    description: banner.description,
+    primaryCta: {
+      text: banner.buttonText,
+      to: "/shop" as const,
+      search: { category: banner.category },
+    },
+    secondaryCta:
+      banner.secondaryButtonText && banner.secondaryButtonUrl
+        ? { text: banner.secondaryButtonText, url: banner.secondaryButtonUrl }
+        : undefined,
+  }));
   const [current, setCurrent] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -78,7 +94,7 @@ export function HeroVideoScroller() {
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      <div className="relative h-[240px] w-full overflow-hidden rounded-md border border-zinc-800 bg-black shadow-xl sm:h-[440px] lg:h-[500px]">
+      <div className={FRAME}>
         {/* Horizontal Slider Track */}
         <div
           className="flex h-full w-full transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
@@ -143,7 +159,10 @@ export function HeroVideoScroller() {
                     </Link>
 
                     {slide.secondaryCta && (
-                      <a href={slide.secondaryCta.url} className="inline-flex w-auto shrink-0 items-center justify-center rounded border-2 border-white/80 bg-transparent px-3 py-2 text-[10px] sm:px-6 sm:py-3 sm:text-sm text-white font-display font-bold uppercase tracking-wider transition-all hover:bg-white hover:text-zinc-950 hover:scale-102 shadow-md">
+                      <a
+                        href={slide.secondaryCta.url}
+                        className="inline-flex w-auto shrink-0 items-center justify-center rounded border-2 border-white/80 bg-transparent px-3 py-2 text-[10px] sm:px-6 sm:py-3 sm:text-sm text-white font-display font-bold uppercase tracking-wider transition-all hover:bg-white hover:text-zinc-950 hover:scale-102 shadow-md"
+                      >
                         {slide.secondaryCta.text}
                       </a>
                     )}

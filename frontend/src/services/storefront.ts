@@ -5,6 +5,7 @@
  */
 import type { Product, ProductPage, ProductQuery } from "@/lib/types";
 import { categories } from "@/data/catalog";
+import { fetchBrandsApi, fetchSettingsApi, DEFAULT_SETTINGS, type HomepageBanner } from "./api";
 import { fetchProductsApi } from "./api";
 import { relatedProducts, selectProducts, withDisplayImages } from "./catalog";
 
@@ -13,6 +14,71 @@ const TIMEOUT_MS = 8000;
 const HOME_PRODUCTS_PER_SECTION = 8;
 
 let cached: { products: Promise<Product[] | null>; expires: number } | null = null;
+
+/** Keeps a result for a minute, and forgets a failure at once. */
+function remember<T>(load: () => Promise<T | null>) {
+  let entry: { value: Promise<T | null>; expires: number } | null = null;
+  return (): Promise<T | null> => {
+    if (entry && entry.expires > Date.now()) return entry.value;
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), TIMEOUT_MS));
+    const value = Promise.race([load(), timeout]).catch(() => null);
+    const current = { value, expires: Date.now() + FRESH_MS };
+    entry = current;
+    void value.then((v) => {
+      if (v === null && entry === current) entry = null;
+    });
+    return value;
+  };
+}
+
+const loadSettings = remember(async () => {
+  const settings = await fetchSettingsApi();
+  // fetchSettingsApi falls back to the defaults on failure; don't treat those as real.
+  return settings === DEFAULT_SETTINGS ? null : settings;
+});
+const loadBrandRecords = remember(fetchBrandsApi);
+
+/** The homepage banners, as set in admin. */
+export async function loadHomeBanners(): Promise<HomepageBanner[] | null> {
+  return (await loadSettings())?.homepageBanners ?? null;
+}
+
+export type BrandSummary = { name: string; count: number; logo?: string };
+
+/** Brands that have products, most products first. Same rules as the browser uses. */
+export function summariseBrands(
+  products: Product[],
+  brandLogos: Record<string, string> | undefined,
+): BrandSummary[] {
+  const map = new Map<string, BrandSummary>();
+  products.forEach((p) => {
+    const b = (p.brand || "").trim();
+    if (!b || b.toLowerCase() === "generic") return;
+    if (!map.has(b)) {
+      map.set(b, {
+        name: b,
+        count: 1,
+        logo: brandLogos?.[b] || p.attributes["brandLogo"] || "",
+      });
+    } else {
+      const item = map.get(b)!;
+      item.count += 1;
+      if (!item.logo && p.attributes["brandLogo"]) {
+        item.logo = p.attributes["brandLogo"];
+      }
+    }
+  });
+  return Array.from(map.values()).sort((a, b) => b.count - a.count);
+}
+
+export async function loadHomeBrands(): Promise<BrandSummary[] | null> {
+  const [products, records] = await Promise.all([loadProducts(), loadBrandRecords()]);
+  if (!products) return null;
+  const logos = Object.fromEntries(
+    (records ?? []).filter((b) => b.imageUrl).map((b) => [b.name, b.imageUrl as string]),
+  );
+  return summariseBrands(products, logos);
+}
 
 function loadProducts(): Promise<Product[] | null> {
   if (cached && cached.expires > Date.now()) return cached.products;
