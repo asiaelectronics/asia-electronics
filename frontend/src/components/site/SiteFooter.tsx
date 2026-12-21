@@ -98,7 +98,7 @@ export function SiteFooter() {
         <div className="container-shop py-3.5 text-center text-[11px] text-muted-foreground">
           <p>&copy; 2026 {settings.storeName}. All Rights Reserved.</p>
           <p className="mt-1 text-[10px] tracking-wide text-muted-foreground/80">
-            Developed by <a href="mailto:harrydev1019@gmail.com" className="hover:underline">harrydev1019@gmail.com</a>
+            Developed by <a href="mailto:destotechnologies@gmail.com" className="hover:underline">destotechnologies@gmail.com</a>
           </p>
         </div>
       </div>
