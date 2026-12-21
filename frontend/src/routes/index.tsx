@@ -1,15 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { images } from "@/data/catalog";
-import labeledElectronicComponents from "@/assets/imgs/Labeled Electronic Components on Checkerboard.png";
+import labeledElectronicComponents from "@/assets/imgs/labeled-electronic-components.webp";
 import type { Product, SortKey } from "@/lib/types";
 import { useCatalog } from "@/services/catalog";
-import { isHotSeller, loadHomeProducts } from "@/services/storefront";
+import {
+  isHotSeller,
+  loadHomeBanners,
+  loadHomeBrands,
+  loadHomeProducts,
+  summariseBrands,
+  type BrandSummary,
+} from "@/services/storefront";
+import type { HomepageBanner } from "@/services/api";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { CategoryProductSection } from "@/components/site/CategoryProductSection";
-import { FirstProducts } from "@/components/site/FirstProducts";
+import { Streamed } from "@/components/site/Streamed";
+import { rememberProducts } from "@/services/catalog";
 import { ProductCard } from "@/components/site/ProductCard";
-import { HeroVideoScroller } from "@/components/site/HeroVideoScroller";
+import { HeroPlaceholder, HeroVideoScroller } from "@/components/site/HeroVideoScroller";
 import { useSettings } from "@/context/settings";
 import { HOMEPAGE_VIDEO_ENABLED } from "@/lib/features";
 
@@ -19,10 +28,22 @@ const SpecialOfferBanner = lazy(() =>
   })),
 );
 
+type HomeLoaderData = {
+  firstProducts?: Promise<Product[] | null> | undefined;
+  firstBrands?: Promise<BrandSummary[] | null> | undefined;
+  firstBanners?: Promise<HomepageBanner[] | null> | undefined;
+};
+
 export const Route = createFileRoute("/")({
   // Server only and not awaited: the page is sent at once, the products follow.
-  loader: (): { firstProducts?: Promise<Product[] | null> | undefined } =>
-    typeof window === "undefined" ? { firstProducts: loadHomeProducts() } : {},
+  loader: (): HomeLoaderData =>
+    typeof window === "undefined"
+      ? {
+          firstProducts: loadHomeProducts(),
+          firstBrands: loadHomeBrands(),
+          firstBanners: loadHomeBanners(),
+        }
+      : {},
   head: () => {
     const localBusinessSchema = {
       "@context": "https://schema.org",
@@ -81,8 +102,8 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { categories, products: allProducts, brandLogos } = useCatalog();
-  const { firstProducts } = Route.useLoaderData();
-  const { settings } = useSettings();
+  const { firstProducts, firstBrands, firstBanners } = Route.useLoaderData();
+  const { settings, isLoaded: settingsLoaded } = useSettings();
   const [showAllBrands, setShowAllBrands] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [loadOffers, setLoadOffers] = useState(false);
@@ -95,41 +116,25 @@ function Index() {
   }, []);
 
   // Derive ONLY brands that actually exist in the current store products
-  const existingBrands = useMemo(() => {
-    const map = new Map<string, { name: string; count: number; logo?: string }>();
-    allProducts.forEach((p) => {
-      const b = (p.brand || "").trim();
-      if (!b || b.toLowerCase() === "generic") return;
-      if (!map.has(b)) {
-        map.set(b, {
-          name: b,
-          count: 1,
-          logo: brandLogos?.[b] || p.attributes["brandLogo"] || "",
-        });
-      } else {
-        const item = map.get(b)!;
-        item.count += 1;
-        if (!item.logo && p.attributes["brandLogo"]) {
-          item.logo = p.attributes["brandLogo"];
-        }
-      }
-    });
+  const liveBrands = useMemo(
+    () => (allProducts.length > 0 ? summariseBrands(allProducts, brandLogos) : undefined),
+    [allProducts, brandLogos],
+  );
 
-    return Array.from(map.values()).sort((a, b) => b.count - a.count);
-  }, [allProducts, brandLogos]);
-
-  // Products sent with the page stand in until the full catalogue has loaded.
+  // What the server sent with the page stands in until the browser has its own copy.
+  const liveProducts = allProducts.length > 0 ? allProducts : undefined;
   const withProducts = (
     render: (products: Product[]) => React.ReactNode,
     fallback: React.ReactNode = null,
-  ) =>
-    allProducts.length > 0 ? (
-      render(allProducts)
-    ) : (
-      <FirstProducts promise={firstProducts} getProducts={(items) => items} fallback={fallback}>
-        {render}
-      </FirstProducts>
-    );
+  ) => (
+    <Streamed live={liveProducts} promise={firstProducts} fallback={fallback}>
+      {(products) => {
+        // The cart looks products up by id, so they must be known before they're shown.
+        if (!liveProducts) rememberProducts(products);
+        return render(products);
+      }}
+    </Streamed>
+  );
 
   return (
     <>
@@ -141,7 +146,13 @@ function Index() {
       <h1 className="sr-only">
         Asia Electronics: electronic components, repair parts and accessories in Sri Lanka
       </h1>
-      <HeroVideoScroller />
+      <Streamed
+        live={settingsLoaded ? settings.homepageBanners : undefined}
+        promise={firstBanners}
+        fallback={<HeroPlaceholder />}
+      >
+        {(banners) => <HeroVideoScroller banners={banners} />}
+      </Streamed>
       {HOMEPAGE_VIDEO_ENABLED && settings.homepageVideo.url && (
         <section className="container-shop pt-4 sm:pt-6" aria-label="Featured video">
           <div className="h-[240px] w-full overflow-hidden rounded-md border border-zinc-800 bg-black shadow-xl sm:h-[440px] lg:h-[500px]">
@@ -200,7 +211,9 @@ function Index() {
             className="group flex min-h-[170px] items-center justify-between gap-2 overflow-hidden bg-tile p-6"
           >
             <div className="min-w-0">
-              <h3 className="font-display text-sm font-extrabold uppercase">Robotics &amp; Arduino</h3>
+              <h3 className="font-display text-sm font-extrabold uppercase">
+                Robotics &amp; Arduino
+              </h3>
               <p className="mt-2 text-xs text-muted-foreground">Boards, sensors, modules</p>
               <p className="mt-6 font-display text-sm font-extrabold">From Rs. 1,850</p>
             </div>
@@ -306,65 +319,69 @@ function Index() {
       </section>
 
       {/* Brands â€” Only Show Existing Brands with Logos */}
-      {existingBrands.length > 0 && (
-        <section className="container-shop mt-16">
-          <div className="flex items-center justify-between gap-4">
-            <h2 className="section-title">Shop by Brand</h2>
-            {existingBrands.length > 3 && (
-              <button
-                type="button"
-                aria-expanded={showAllBrands}
-                aria-controls="home-brand-grid"
-                onClick={() => setShowAllBrands((current) => !current)}
-                className="inline-flex shrink-0 items-center gap-1.5 border-2 border-primary px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider transition-colors hover:bg-primary hover:text-primary-foreground"
-              >
-                {showAllBrands ? "Show less" : "All brands"}
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform ${showAllBrands ? "rotate-180" : ""}`}
-                />
-              </button>
-            )}
-          </div>
-          <div
-            id="home-brand-grid"
-            className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
-          >
-            {(showAllBrands ? existingBrands : existingBrands.slice(0, 3)).map((b) => (
-              <Link
-                key={b.name}
-                to="/shop"
-                search={{ brands: b.name }}
-                className="group relative flex flex-col items-center justify-center p-4 rounded border border-border bg-card hover:border-primary/50 hover:bg-tile transition-all duration-200 text-center shadow-2xs"
-              >
-                {b.logo ? (
-                  <div className="h-12 w-full flex items-center justify-center mb-2 overflow-hidden px-2">
-                    <img
-                      src={b.logo}
-                      alt={b.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="max-h-10 max-w-full object-contain filter group-hover:scale-105 transition-transform"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = "none";
-                      }}
+      <Streamed live={liveBrands} promise={firstBrands} fallback={null}>
+        {(existingBrands) =>
+          existingBrands.length > 0 && (
+            <section className="container-shop mt-16">
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="section-title">Shop by Brand</h2>
+                {existingBrands.length > 3 && (
+                  <button
+                    type="button"
+                    aria-expanded={showAllBrands}
+                    aria-controls="home-brand-grid"
+                    onClick={() => setShowAllBrands((current) => !current)}
+                    className="inline-flex shrink-0 items-center gap-1.5 border-2 border-primary px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider transition-colors hover:bg-primary hover:text-primary-foreground"
+                  >
+                    {showAllBrands ? "Show less" : "All brands"}
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${showAllBrands ? "rotate-180" : ""}`}
                     />
-                  </div>
-                ) : (
-                  <div className="h-10 w-10 rounded-full bg-primary/10 text-primary flex items-center justify-center font-black text-sm mb-2 group-hover:bg-primary group-hover:text-white transition-colors">
-                    {b.name.slice(0, 2).toUpperCase()}
-                  </div>
+                  </button>
                 )}
-                <span className="font-display text-xs font-extrabold uppercase text-foreground group-hover:text-primary transition-colors truncate max-w-full">
-                  {b.name}
-                </span>
-                <span className="text-[10px] text-muted-foreground mt-0.5">
-                  {b.count} {b.count === 1 ? "product" : "products"}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+              </div>
+              <div
+                id="home-brand-grid"
+                className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
+              >
+                {(showAllBrands ? existingBrands : existingBrands.slice(0, 3)).map((b) => (
+                  <Link
+                    key={b.name}
+                    to="/shop"
+                    search={{ brands: b.name }}
+                    className="group relative flex flex-col items-center justify-center p-4 rounded border border-border bg-card hover:border-primary/50 hover:bg-tile transition-all duration-200 text-center shadow-2xs"
+                  >
+                    {b.logo ? (
+                      <div className="h-12 w-full flex items-center justify-center mb-2 overflow-hidden px-2">
+                        <img
+                          src={b.logo}
+                          alt={b.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="max-h-10 max-w-full object-contain filter group-hover:scale-105 transition-transform"
+                          onError={(e) => {
+                            (e.target as HTMLElement).style.display = "none";
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-10 w-10 rounded-full bg-primary/10 text-primary flex items-center justify-center font-black text-sm mb-2 group-hover:bg-primary group-hover:text-white transition-colors">
+                        {b.name.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <span className="font-display text-xs font-extrabold uppercase text-foreground group-hover:text-primary transition-colors truncate max-w-full">
+                      {b.name}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground mt-0.5">
+                      {b.count} {b.count === 1 ? "product" : "products"}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )
+        }
+      </Streamed>
 
       {/* Hot selling products are controlled by the product Featured flag in Admin. */}
       {withProducts((products) => (
@@ -465,13 +482,14 @@ function Index() {
             to="/about"
             className="mt-5 inline-flex items-center gap-2 border-2 border-primary px-4 py-2 text-xs font-bold uppercase text-primary hover:bg-primary hover:text-primary-foreground"
           >
-            Read more <ArrowRight className="h-3.5 w-3.5" />
+            Read more<span className="sr-only"> about Asia Electronics</span>{" "}
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
         <div className="grid grid-cols-3 gap-px bg-border">
           {[
             ["40+", "Years of experience"],
-            [String(existingBrands.length || 0), "Brands in stock"],
+            [String(liveBrands?.length || 0), "Brands in stock"],
             ["LKR", "Local pricing"],
           ].map(([n, l]) => (
             <div key={l} className="flex flex-col justify-center bg-tile p-6">

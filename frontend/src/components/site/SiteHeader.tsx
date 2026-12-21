@@ -12,7 +12,7 @@ import {
   User,
   X,
 } from "lucide-react";
-import logoImg from "@/assets/imgs/logopng.png";
+import logoImg from "@/assets/imgs/logo-384.webp";
 import { useCatalog } from "@/services/catalog";
 import { useCart } from "@/context/cart";
 import { useAuth } from "@/context/auth";

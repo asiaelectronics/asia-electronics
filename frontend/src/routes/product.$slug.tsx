@@ -112,6 +112,8 @@ export const Route = createFileRoute("/product/$slug")({
       inStock: p.stock > 0,
       slug: params.slug,
       related: related ?? undefined,
+      // Lets the browser show the product at once instead of fetching it again first.
+      product: p,
     };
   },
   head: ({ loaderData, match }) => {
@@ -210,7 +212,10 @@ function ProductPage() {
 function ProductDetails() {
   const { slug } = Route.useParams();
   const navigate = useNavigate();
-  const { data: product } = useSuspenseQuery(productQuery(slug));
+  const firstProduct = Route.useLoaderData({ select: (data) => data?.product });
+  const { data: product } = useSuspenseQuery(
+    firstProduct ? { ...productQuery(slug), initialData: firstProduct } : productQuery(slug),
+  );
   const firstRelated = Route.useLoaderData({ select: (data) => data?.related });
   if (firstRelated) rememberProducts(firstRelated);
   const { data: loadedRelated } = useQuery(relatedQuery(slug));

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import logoImg from "@/assets/imgs/logopng.png";
+import logoImg from "@/assets/imgs/logo-384.webp";
 import { syncCatalogWithBackend } from "@/services/catalog";
 import { fetchSettingsApi } from "@/services/api";
 
